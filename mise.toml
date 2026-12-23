@@ -1,0 +1,45 @@
+[tools]
+cmake = "latest"
+
+[tasks.configure]
+description = "Configure Mixxx with QML and tests"
+run = "cmake -S . -B build -DQML=ON -DBUILD_TESTING=ON"
+
+[tasks.build]
+description = "Configure and build Mixxx"
+depends = ["configure"]
+run = "cmake --build build --parallel 12"
+
+[tasks."appimage:buildenv"]
+description = "Build the Rocky Linux 8 AppImage builder image"
+run = "docker build --file packaging/appimage/Dockerfile --tag mixxx-appimage-buildenv ."
+
+[tasks."appimage:build"]
+description = "Build and package Mixxx as an AppImage in Docker"
+depends = ["appimage:buildenv"]
+run = '''
+docker run --rm \
+    --user "$(id -u):$(id -g)" \
+    --env HOME=/tmp \
+    --env CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-12}" \
+    --volume "$PWD:/workspace" \
+    mixxx-appimage-buildenv bash -ec '
+        build_dir="build-appimage/$(uname -m)"
+        cmake -S . -B "$build_dir" \
+            -DMIXXX_APPIMAGE=ON \
+            -DQT6=ON \
+            -DQML=ON \
+            -DBUILD_TESTING=OFF \
+            -DBUILD_BENCH=OFF \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH" \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DINSTALL_USER_UDEV_RULES=OFF \
+            -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -DNDEBUG" \
+            -DCMAKE_EXE_LINKER_FLAGS="-Wl,--allow-shlib-undefined"
+        cmake --build "$build_dir"
+        cd "$build_dir"
+        cpack -G AppImage
+    '
+'''
