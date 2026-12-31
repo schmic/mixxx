@@ -35,7 +35,7 @@ class Logging {
   public:
     // These are not thread safe. Only call them on Mixxx startup and shutdown.
     static void initialize(
-            const QString& logDirPath,
+            const QString& settingsPath,
             LogLevel logLevel,
             LogLevel logFlushLevel,
             LogFlags flags);
@@ -48,6 +48,7 @@ class Logging {
 
     static void shutdown();
 
+    static QString logFilePath();
     static void flushLogFile();
 
     static bool shouldFlush(

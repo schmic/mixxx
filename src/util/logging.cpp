@@ -5,6 +5,7 @@
 
 #include <QByteArray>
 #include <QDateTime>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QIODevice>
@@ -215,21 +216,22 @@ inline void writeToStdErr(
 }
 
 /// Rotate existing logfiles and get the file path of the log file to write to.
-/// May return an invalid/empty QString if the log directory does not exist.
-QString rotateLogFilesAndGetFilePath(const QString& logDirPath) {
-    if (logDirPath.isEmpty()) {
-        fprintf(stderr, "No log directory specified!\n");
+/// Returns an empty QString if the log directory cannot be created.
+QString rotateLogFilesAndGetFilePath(const QString& settingsPath) {
+    if (settingsPath.isEmpty()) {
+        fprintf(stderr, "No settings directory specified for logging!\n");
         return QString();
     }
 
-    QDir logDir(logDirPath);
-    if (!logDir.exists()) {
+    const QString logDirPath = QDir(settingsPath).absoluteFilePath(QStringLiteral("logs"));
+    if (!QDir().mkpath(logDirPath)) {
         fprintf(stderr,
-                "Log directory %s does not exist!\n",
-                logDir.absolutePath().toLocal8Bit().constData());
+                "Could not create log directory %s!\n",
+                logDirPath.toLocal8Bit().constData());
         return QString();
     }
 
+    const QDir logDir(logDirPath);
     QString logFilePath;
     // Rotate old logfiles.
     for (int i = 9; i >= 0; --i) {
@@ -385,7 +387,7 @@ LogLevel Logging::s_logFlushLevel = kLogFlushLevelDefault;
 
 // static
 void Logging::initialize(
-        const QString& logDirPath,
+        const QString& settingsPath,
         LogLevel logLevel,
         LogLevel logFlushLevel,
         LogFlags flags) {
@@ -398,7 +400,7 @@ void Logging::initialize(
 
     QString logFilePath;
     if (flags.testFlag(LogFlag::LogToFile)) {
-        logFilePath = rotateLogFilesAndGetFilePath(logDirPath);
+        logFilePath = rotateLogFilesAndGetFilePath(settingsPath);
     }
 
     if (logFilePath.isEmpty()) {
@@ -473,6 +475,11 @@ void Logging::shutdown() {
     if (s_logfile.isOpen()) {
         s_logfile.close();
     }
+}
+
+QString Logging::logFilePath() {
+    const auto locker = lockMutex(&s_mutexLogfile);
+    return s_logfile.fileName();
 }
 
 // static

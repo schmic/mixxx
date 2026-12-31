@@ -1,7 +1,6 @@
 #include "dialog/dlgdevelopertools.h"
 
 #include <QDateTime>
-#include <QDir>
 #include <QKeyEvent>
 
 #include "control/control.h"
@@ -33,10 +32,12 @@ DlgDeveloperTools::DlgDeveloperTools(QWidget* pParent,
     m_statProxyModel.setSourceModel(&m_statModel);
     statsTable->setModel(&m_statProxyModel);
 
-    QString logFileName = QDir(pConfig->getSettingsPath()).filePath("mixxx.log");
-    m_logFile.setFileName(logFileName);
-    if (!m_logFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        qWarning() << "ERROR: Could not open log file:" << logFileName;
+    const QString logFilePath = mixxx::Logging::logFilePath();
+    if (!logFilePath.isEmpty()) {
+        m_logFile.setFileName(logFilePath);
+        if (!m_logFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            qWarning() << "ERROR: Could not open log file:" << logFilePath;
+        }
     }
 
     // Set up the control search
